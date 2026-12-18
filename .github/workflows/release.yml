@@ -1,0 +1,67 @@
+# Compila o firmware e publica um release quando uma tag vX.Y.Z é enviada.
+# O painel consulta releases/latest/download/version.json e baixa o firmware.bin do mesmo release.
+name: Release do firmware
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:        # botão "Run workflow": só compila (artefato), não publica release
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache do PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            .pio/libdeps
+          key: pio-${{ hashFiles('platformio.ini') }}
+
+      - name: Instalar PlatformIO
+        run: pip install platformio
+
+      - name: Conferir versão (tag x FW_VERSION)
+        id: ver
+        run: |
+          FW=$(grep -oP '#define FW_VERSION "\K[^"]+' include/config.h)
+          echo "fw=$FW" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$FW" ]; then
+            echo "::error::A tag ${GITHUB_REF_NAME} não bate com FW_VERSION \"$FW\" no config.h"
+            exit 1
+          fi
+
+      - name: Compilar
+        run: pio run -e c3
+
+      - name: Montar arquivos do release
+        run: |
+          mkdir -p dist
+          cp .pio/build/c3/firmware.bin dist/firmware.bin
+          SIZE=$(stat -c %s dist/firmware.bin)
+          MD5=$(md5sum dist/firmware.bin | cut -d' ' -f1)
+          printf '{"version":"%s","size":%s,"md5":"%s"}\n' "${{ steps.ver.outputs.fw }}" "$SIZE" "$MD5" > dist/version.json
+          cat dist/version.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ steps.ver.outputs.fw }}
+          path: dist/
+
+      - name: Publicar release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/firmware.bin dist/version.json \
+            --title "Painel Kadett ${GITHUB_REF_NAME}" --generate-notes --latest

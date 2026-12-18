@@ -1,0 +1,63 @@
+// Tela de bring-up: só texto, para validar driver/LVGL/simulador/alertas.
+// Será substituída pelo layout escolhido (mantendo a mesma interface de ui.h).
+#include "ui.h"
+#include "config.h"
+#include <lvgl.h>
+#include <stdio.h>
+
+static lv_obj_t *lblTitle, *lblMain, *lblSub, *lblAlert;
+
+static lv_obj_t* mk(const lv_font_t* f, lv_coord_t y) {
+  lv_obj_t* l = lv_label_create(lv_scr_act());
+  lv_obj_set_style_text_font(l, f, 0);
+  lv_obj_set_style_text_color(l, lv_color_white(), 0);
+  lv_obj_align(l, LV_ALIGN_CENTER, 0, y);
+  return l;
+}
+
+void ui_init() {
+  lv_obj_set_style_bg_color(lv_scr_act(), lv_color_black(), 0);
+  lblTitle = mk(&lv_font_montserrat_14, -55);
+  lblMain  = mk(&lv_font_montserrat_48, 0);
+  lblSub   = mk(&lv_font_montserrat_14, 45);
+  lblAlert = mk(&lv_font_montserrat_20, 75);
+}
+
+void ui_show(Screen) {}
+
+void ui_update(Screen s, InfoItem item, bool locked, const EngineData& d, const AlertState& a, uint32_t now) {
+  static uint32_t last = 0;
+  if (now - last < 33) return;          // ~30 fps de atualização de dados
+  last = now;
+  char buf[48];
+  lv_color_t c = lv_color_white();
+
+  if (s == Screen::Rpm) {
+    lv_label_set_text(lblTitle, "RPM");
+    snprintf(buf, sizeof buf, "%d", d.rpm);
+    if (d.rpm >= RPM_CUT) c = (now / 100) % 2 ? lv_palette_main(LV_PALETTE_RED) : lv_color_white();
+    else if (d.rpm >= RPM_SHIFT_WARN) c = lv_palette_main(LV_PALETTE_AMBER);
+  } else {
+    switch (item) {
+      case InfoItem::Lambda: lv_label_set_text(lblTitle, "LAMBDA"); snprintf(buf, sizeof buf, "%.2f", d.lambda); break;
+      case InfoItem::Temp:   lv_label_set_text(lblTitle, "TEMP C"); snprintf(buf, sizeof buf, "%.0f", d.engineTemp); break;
+      default:               lv_label_set_text(lblTitle, "OLEO bar"); snprintf(buf, sizeof buf, "%.1f", d.oilPressure); break;
+    }
+  }
+  lv_label_set_text(lblMain, buf);
+  lv_obj_set_style_text_color(lblMain, c, 0);
+
+  snprintf(buf, sizeof buf, "L%.2f  %.0fC  %.1fb", d.lambda, d.engineTemp, d.oilPressure);
+  lv_label_set_text(lblSub, buf);
+
+  static const char* names[] = {"", "OLEO", "TEMP", "LAMBDA", "SEM DADOS", "COMB"};
+  if (a.id != AlertId::None) {
+    snprintf(buf, sizeof buf, "%s%s%s", a.level == AlertLevel::Crit ? "!! " : "! ", names[(int)a.id], a.snoozed ? " (z)" : "");
+    lv_label_set_text(lblAlert, buf);
+    lv_obj_set_style_text_color(lblAlert, a.level == AlertLevel::Crit ? lv_palette_main(LV_PALETTE_RED) : lv_palette_main(LV_PALETTE_AMBER), 0);
+  } else {
+    lv_label_set_text(lblAlert, "");
+  }
+}
+
+void ui_update_wifi(const WifiInfo&, uint32_t) {}

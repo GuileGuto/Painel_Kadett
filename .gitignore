@@ -1,0 +1,11 @@
+# PlatformIO
+.pio/
+.vscode/
+*.bin
+*.elf
+*.map
+
+# Windows / Python
+Thumbs.db
+desktop.ini
+__pycache__/
