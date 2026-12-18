@@ -1,11 +1,13 @@
-# Compila o firmware e publica um release quando uma tag vX.Y.Z é enviada.
+# Compila o firmware a cada envio. Publica um release vX.Y.Z quando:
+#  - chega no main um FW_VERSION (config.h) que ainda não tem release (a tag é criada aqui), ou
+#  - uma tag vX.Y.Z é enviada (precisa bater com FW_VERSION).
 # O painel consulta releases/latest/download/version.json e baixa o firmware.bin do mesmo release.
 name: Release do firmware
 
 on:
   push:
     tags: ['v*']
-    branches: [main]        # envio para o main: só compila
+    branches: [main]        # envio para o main: compila; publica se a versão for nova
   workflow_dispatch:        # botão "Run workflow": só compila (artefato), não publica release
 
 permissions:
@@ -60,9 +62,14 @@ jobs:
           path: dist/
 
       - name: Publicar release
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/firmware.bin dist/version.json \
-            --title "Painel Kadett ${GITHUB_REF_NAME}" --generate-notes --latest
+          TAG="v${{ steps.ver.outputs.fw }}"
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG já existe: nada a publicar (mude FW_VERSION para publicar outra)."
+            exit 0
+          fi
+          gh release create "$TAG" dist/firmware.bin dist/version.json -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Painel Kadett $TAG" --generate-notes --latest

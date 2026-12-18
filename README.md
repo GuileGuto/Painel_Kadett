@@ -89,11 +89,11 @@ GND comum: XL7015, ESP, CAN e o terra da FT470
 - `extras/ui_debug.cpp.txt`: tela de texto para bring-up (renomeie para `src/ui_debug.cpp` e tire o `ui_arc.cpp`).
 
 ## Publicar uma versão (GitHub)
-1. Mude `FW_VERSION` no `include/config.h` (ex.: `"1.2.1"`) e faça o commit.
-2. Crie e envie a tag com o mesmo número: `git tag v1.2.1` e `git push origin v1.2.1`.
-3. O GitHub Actions compila e cria o release com `firmware.bin` e `version.json` (versão, tamanho e MD5). Se a tag não bater com `FW_VERSION`, ele para com erro e não publica nada.
+1. Mude `FW_VERSION` no `include/config.h` (ex.: `"1.3.2"`), faça o commit e envie para o `main`.
+2. O GitHub Actions compila e, como essa versão ainda não tem release, cria a tag `v1.3.2` e o release com `firmware.bin` e `version.json` (versão, tamanho e MD5).
+3. Envios sem mudar `FW_VERSION` só compilam. Também dá para enviar a tag à mão (`git tag v1.3.2` + `git push origin v1.3.2`); se ela não bater com `FW_VERSION`, para com erro.
 - O painel consulta `https://github.com/GuileGuto/Painel_Kadett/releases/latest/download/version.json`.
-- Todo envio para o `main` também compila (sem publicar): erro de compilação aparece em **Actions**.
+- Erro de compilação aparece em **Actions** e, nesse caso, nada é publicado.
 - **Actions → Release do firmware → Run workflow** só compila e guarda o `.bin` como artefato, sem publicar.
 - O repositório é público: não coloque senhas reais no código. A senha do Wi-Fi do painel é trocada pela página e fica só no ESP.
 
