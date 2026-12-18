@@ -5,6 +5,7 @@ name: Release do firmware
 on:
   push:
     tags: ['v*']
+    branches: [main]        # envio para o main: só compila
   workflow_dispatch:        # botão "Run workflow": só compila (artefato), não publica release
 
 permissions:

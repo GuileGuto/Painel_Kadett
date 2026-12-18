@@ -27,10 +27,23 @@ Botão definitivo: GPIO3 ou GPIO5 para o GND (mude `PIN_BUTTON`). Não use o GPI
 2. Conecte o celular nessa rede e abra **http://192.168.4.1**.
 3. Aba **Ajustes**: corte, amarelo, fim da escala, passo do número, limites de temperatura/óleo/combustível, regulador referenciado ao coletor, troca da tela 2 e senha do Wi-Fi. **Salvar e reiniciar** grava no ESP e reinicia o painel (≈2 s). **Restaurar padrão de fábrica** volta aos valores do `config.h`.
 4. Aba **Info**: valores ao vivo, versão, tempo ligado, memória livre.
-5. Aba **Atualizar**: reservada para a atualização pelo GitHub (próxima etapa).
+5. Aba **Atualizar**: atualização do firmware pelo GitHub (ver abaixo).
 - O Wi-Fi desliga sozinho após 10 min sem aparelho conectado, e sempre volta desligado depois de reiniciar.
 - Os ajustes ficam na memória do ESP e **sobrevivem a regravações** do firmware.
 - A partição foi trocada para `min_spiffs.csv` (2 × 1,9 MB) para caber o Wi-Fi e permitir atualização sem fio depois: **esta versão precisa ser gravada pela USB** (`gravar.bat`).
+
+## Atualizar o firmware sem cabo
+**Pelo roteador do celular (principal)**
+1. Uma vez: na aba **Atualizar**, salve o nome e a senha do roteador (ponto de acesso) do celular.
+2. Ligue o roteador do celular (com dados móveis) e toque em **Atualizar pelo roteador**.
+3. A rede Painel-Kadett desliga, o painel entra no roteador, lê `version.json` do último release no GitHub e, se for mais novo que o instalado, baixa o `firmware.bin`, confere tamanho e MD5, grava e reinicia. O progresso aparece na tela redonda.
+4. Se falhar (roteador não encontrado, senha, sem internet, download cortado, MD5), a versão atual continua instalada, a tela mostra o motivo e a rede Painel-Kadett volta. Toque curto fecha o aviso.
+
+**Por arquivo (reserva)**: baixe o `firmware.bin` do release no celular, conecte na Painel-Kadett e envie pela aba **Atualizar**.
+
+- Só funciona com o motor parado (rotação 0 ou sem dados da FT). No simulador é liberado.
+- O download usa HTTPS sem validar o certificado; a integridade é conferida pelo tamanho e MD5 do `version.json`.
+- **Restaurar padrão de fábrica** também apaga o roteador salvo.
 
 ## Alertas (valores padrão; ajustáveis pela página)
 | Alerta | Condição | Nível |
@@ -80,6 +93,7 @@ GND comum: XL7015, ESP, CAN e o terra da FT470
 2. Crie e envie a tag com o mesmo número: `git tag v1.2.1` e `git push origin v1.2.1`.
 3. O GitHub Actions compila e cria o release com `firmware.bin` e `version.json` (versão, tamanho e MD5). Se a tag não bater com `FW_VERSION`, ele para com erro e não publica nada.
 - O painel consulta `https://github.com/GuileGuto/Painel_Kadett/releases/latest/download/version.json`.
+- Todo envio para o `main` também compila (sem publicar): erro de compilação aparece em **Actions**.
 - **Actions → Release do firmware → Run workflow** só compila e guarda o `.bin` como artefato, sem publicar.
 - O repositório é público: não coloque senhas reais no código. A senha do Wi-Fi do painel é trocada pela página e fica só no ESP.
 

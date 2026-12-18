@@ -63,8 +63,24 @@ input:focus{outline:none;border-color:#555}
 </form>
 
 <section id="up" hidden>
-<div class="card"><div class="kv"><span>Versão instalada</span><span id="verUp">—</span></div></div>
-<div class="card"><b>Em breve</b><div class="hint" style="font-size:14px">A atualização do firmware vai buscar a versão nova no GitHub por um link nesta aba.</div></div>
+<div class="sec" style="color:var(--cold)">ROTEADOR DO CELULAR</div>
+<form id="sta" class="card">
+<label for="staSsid">Nome da rede</label><input type="text" id="staSsid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Galaxy-Guilherme">
+<label for="staPass" style="margin-top:10px">Senha</label><input type="password" id="staPass" maxlength="63" autocomplete="new-password" placeholder="deixe vazio para manter">
+<div class="hint">Salvo no painel. Só é usado na hora de atualizar.</div>
+<div class="err" id="staErr"></div>
+<button type="submit" class="btn sec2" style="margin-top:4px">Salvar roteador</button>
+</form>
+<div class="sec" style="color:var(--ok)">ATUALIZAÇÃO</div>
+<div class="card"><div class="kv"><span>Instalada</span><span id="verUp">—</span></div><div class="kv"><span>Repositório</span><span id="repo">—</span></div></div>
+<div class="err" id="upErr"></div>
+<button type="button" class="btn pri" id="otaGo">Atualizar pelo roteador</button>
+<div class="hint" style="padding:0 2px">1. Ligue o roteador do celular. 2. Toque no botão. A rede Painel-Kadett desliga e o painel mostra o progresso na tela dele. Só funciona com o motor desligado.</div>
+<div class="sec" style="color:var(--dim)">RESERVA: ENVIAR ARQUIVO</div>
+<div class="card"><label for="binFile">firmware.bin baixado do GitHub</label><input type="file" id="binFile" accept=".bin" style="width:100%;color:var(--dim);font-size:14px">
+<div class="hint">Baixe o firmware.bin do último release no celular antes de entrar na rede Painel-Kadett.</div>
+<div style="height:6px;background:#0f0f0f;border-radius:3px;margin-top:10px;overflow:hidden"><div id="upBar" style="height:100%;width:0;background:var(--ok)"></div></div>
+<button type="button" class="btn sec2" id="binGo">Enviar arquivo .bin</button></div>
 </section>
 
 <section id="in" hidden>
@@ -113,7 +129,7 @@ $('aj').onsubmit=async e=>{
   }catch(e){$('err').textContent='Não foi possível falar com o painel.';}
 };
 $('defaults').onclick=async()=>{
-  if(!confirm('Voltar todos os ajustes e a senha do Wi-Fi ao padrão de fábrica?'))return;
+  if(!confirm('Voltar todos os ajustes, a senha do Wi-Fi e o roteador do celular ao padrão de fábrica?'))return;
   try{await fetch('/api/defaults',{method:'POST'});done('Padrão restaurado','O painel está reiniciando com os valores de fábrica.');}
   catch(e){$('err').textContent='Não foi possível falar com o painel.';}
 };
@@ -128,5 +144,41 @@ async function info(){
     $('iHeap').textContent=Math.round(j.heap/1024)+' KB';$('iCli').textContent=j.clients;
   }catch(e){}
 }
-load();
+async function ota(){
+  try{const j=await (await fetch('/api/ota')).json();
+    $('staSsid').value=j.ssid;$('staPass').placeholder=j.hasPass?'deixe vazio para manter':'senha do roteador';
+    $('repo').textContent=j.repo;$('verUp').textContent=j.ver;
+  }catch(e){}
+}
+$('sta').onsubmit=async e=>{
+  e.preventDefault();$('staErr').textContent='';
+  const p=new URLSearchParams();p.append('ssid',$('staSsid').value.trim());p.append('pass',$('staPass').value);
+  try{const j=await (await fetch('/api/ota/sta',{method:'POST',body:p})).json();
+    if(j.ok){$('staPass').value='';$('staErr').style.color='var(--ok)';$('staErr').textContent='Roteador salvo.';ota();}
+    else{$('staErr').style.color='';$('staErr').textContent=j.err;}
+  }catch(e){$('staErr').textContent='Não foi possível falar com o painel.';}
+};
+$('otaGo').onclick=async()=>{
+  $('upErr').textContent='';
+  if(!confirm('O roteador do celular está ligado? A rede Painel-Kadett vai desligar e o painel vai baixar a versão nova.'))return;
+  try{const j=await (await fetch('/api/ota/start',{method:'POST'})).json();
+    if(j.ok)done('Atualizando','Acompanhe na tela do painel. Se der erro, ele volta para a versão atual e religa a rede Painel-Kadett.');
+    else $('upErr').textContent=j.err;
+  }catch(e){$('upErr').textContent='Não foi possível falar com o painel.';}
+};
+$('binGo').onclick=()=>{
+  $('upErr').textContent='';const f=$('binFile').files[0];
+  if(!f){$('upErr').textContent='Escolha o arquivo firmware.bin primeiro.';return;}
+  if(!/\.bin$/i.test(f.name)){$('upErr').textContent='O arquivo precisa ser .bin.';return;}
+  const fd=new FormData();fd.append('fw',f,f.name);
+  const x=new XMLHttpRequest();x.open('POST','/api/ota/upload');
+  x.upload.onprogress=e=>{if(e.lengthComputable)$('upBar').style.width=Math.round(e.loaded*100/e.total)+'%';};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText);}catch(e){}
+    if(j.ok)done('Atualizado','O painel está reiniciando com a versão nova.');
+    else{$('upBar').style.width='0';$('upErr').textContent=j.err||'Falha no envio.';}};
+  x.onerror=()=>{$('upBar').style.width='0';$('upErr').textContent='A conexão caiu durante o envio.';};
+  x.send(fd);
+};
+$('binFile').onchange=()=>{$('upErr').textContent='';$('upBar').style.width='0';};
+load();ota();
 </script></body></html>)HTML";

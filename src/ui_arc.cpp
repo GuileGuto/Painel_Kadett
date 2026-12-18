@@ -44,6 +44,7 @@ static const ItemCfg ITEMS[] = {
 // ---------- objetos ----------
 static lv_obj_t *scrRpm, *arcRpm, *lblRpm, *lblFootVal[FOOTER_ITEMS], *lblGear;
 static lv_obj_t *scrWifi, *arcWifi, *lblWTitle, *lblWSsid, *lblWPass, *lblWIp, *lblWFoot;
+static lv_obj_t *scrOta, *arcOta, *lblOTitle, *lblOBig, *lblOPct, *lblOMid, *lblOSub, *lblOFoot;
 static lv_obj_t *scrInfo, *arcInfo, *lblTitle, *lblVal, *lblUnit, *lblLo, *lblHi, *dots[(int)InfoItem::Count];
 
 // ---------- helpers ----------
@@ -184,14 +185,29 @@ static void build_wifi() {
   lblWFoot  = label(scrWifi, &font_lbl_16, C_DIM, 0, 70, "");
 }
 
+static void build_ota() {
+  scrOta    = screen();
+  arcOta    = arc(scrOta, 228, 14, 0, ARC_SWEEP, C_TRACK);
+  lv_obj_set_style_arc_color(arcOta, C_OK, LV_PART_INDICATOR);
+  lblOTitle = label(scrOta, &font_lbl_20, C_DIM, 0, -52, "ATUALIZA\xC3\x87\xC3\x83O");
+  lblOBig   = label(scrOta, &font_big_64, C_TXT, -8, -4, "");
+  lblOPct   = label(scrOta, &font_lbl_20, C_DIM, 34, 8, "");
+  lblOMid   = label(scrOta, &font_lbl_20, C_TXT, 0, -4, "");
+  lblOSub   = label(scrOta, &font_lbl_16, C_DIM, 0, 40, "");
+  lblOFoot  = label(scrOta, &font_lbl_16, C_DIM, 0, 72, "");
+}
+
 void ui_init() {
   build_rpm();
   build_info();
   build_wifi();
+  build_ota();
   lv_scr_load(scrRpm);
 }
 
-void ui_show(Screen s) { lv_scr_load(s == Screen::Rpm ? scrRpm : s == Screen::Info ? scrInfo : scrWifi); }
+void ui_show(Screen s) {
+  lv_scr_load(s == Screen::Rpm ? scrRpm : s == Screen::Info ? scrInfo : s == Screen::Ota ? scrOta : scrWifi);
+}
 
 // ---------- cores por grandeza ----------
 static lv_color_t rpm_color(int rpm) { return rpm >= g_set.rpmCut ? C_CRIT : rpm >= g_set.rpmShiftWarn ? C_WARN : C_OK; }
@@ -310,4 +326,54 @@ void ui_update_wifi(const WifiInfo& w, uint32_t now) {
     set_arc(arcWifi, (int)((uint64_t)w.msLeft * ARC_RES / WIFI_IDLE_MS));
   }
   set_text(lblWFoot, buf);
+}
+
+// ---------- tela de atualização ----------
+// A fonte da tela tem só maiúsculas acentuadas: textos em caixa alta.
+void ui_update_ota(const OtaInfo& o, uint32_t now) {
+  static uint32_t last = 0;
+  if (now - last < 100) return;
+  last = now;
+  char big[8] = "", pct[2] = "", sub[40] = "";
+  const char *title = "ATUALIZA\xC3\x87\xC3\x83O", *mid = "", *foot = "";
+  lv_color_t tc = C_DIM, ac = C_OK;
+  int arcV = 0;
+
+  switch (o.state) {
+    case OtaState::Connecting:
+      mid = "CONECTANDO"; snprintf(sub, sizeof sub, "%s", o.ssid); foot = "ROTEADOR DO CELULAR";
+      ac = C_COLD; arcV = (int)((now / 3) % ARC_RES); break;
+    case OtaState::Checking:
+      mid = "VERIFICANDO"; snprintf(sub, sizeof sub, "GITHUB"); ac = C_COLD; arcV = ARC_RES; break;
+    case OtaState::UpToDate:
+      mid = "J\xC3\x81 EST\xC3\x81 EM DIA"; snprintf(sub, sizeof sub, "VERS\xC3\x83O %s", FW_VERSION);
+      foot = "TOQUE PARA SAIR"; arcV = ARC_RES; break;
+    case OtaState::Downloading:
+      title = "BAIXANDO"; snprintf(big, sizeof big, "%u", (unsigned)o.pct); strcpy(pct, "%");
+      snprintf(sub, sizeof sub, "%s > %s", FW_VERSION, o.newVer); foot = "N\xC3\x83O DESLIGUE";
+      arcV = o.pct * ARC_RES / 100; break;
+    case OtaState::Receiving:
+      title = "RECEBENDO"; snprintf(big, sizeof big, "%u", (unsigned)o.pct); strcpy(pct, "%");
+      snprintf(sub, sizeof sub, "ARQUIVO PELA P\xC3\x81GINA"); foot = "N\xC3\x83O DESLIGUE";
+      arcV = o.pct * ARC_RES / 100; break;
+    case OtaState::Done:
+      title = "ATUALIZADO"; tc = C_OK; mid = "REINICIANDO"; arcV = ARC_RES; break;
+    case OtaState::Error:
+      title = "FALHOU"; tc = C_CRIT; ac = C_CRIT; mid = o.err;
+      snprintf(sub, sizeof sub, "VERS\xC3\x83O %s MANTIDA", FW_VERSION); foot = "TOQUE PARA SAIR"; arcV = ARC_RES; break;
+    default: break;
+  }
+  set_text(lblOTitle, title);  set_color(lblOTitle, tc, LV_PART_MAIN, false);
+  if (strcmp(lv_label_get_text(lblOBig), big)) {
+    lv_label_set_text(lblOBig, big);
+    lv_obj_align(lblOBig, LV_ALIGN_CENTER, -8, -4);
+    lv_obj_align_to(lblOPct, lblOBig, LV_ALIGN_OUT_RIGHT_BOTTOM, 3, -10);   // "%" colado no número
+  }
+  set_text(lblOPct, pct);
+  set_text(lblOMid, mid);
+  const lv_font_t* mf = strlen(mid) > 16 ? &font_lbl_16 : &font_lbl_20;
+  if (lv_obj_get_style_text_font(lblOMid, 0) != mf) lv_obj_set_style_text_font(lblOMid, mf, 0);
+  set_text(lblOSub, sub);      set_text(lblOFoot, foot);
+  set_color(arcOta, ac, LV_PART_INDICATOR, true);
+  set_arc(arcOta, arcV);
 }

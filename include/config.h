@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.3.0"
 
 // Valores com (*) são os padrões de fábrica: o valor em uso fica salvo no ESP e é
 // ajustado pela página web (Wi-Fi). "Restaurar padrão" na página volta a estes.
@@ -70,6 +70,12 @@
 // ESP32-C3 SuperMini: com a potência padrão (19,5 dBm) o rádio falha. 8,5 dBm é o valor
 // que funciona na maioria das placas; se a rede ainda não aparecer, teste WIFI_POWER_11dBm ou 7dBm.
 #define WIFI_TX_POWER   WIFI_POWER_8_5dBm
+
+// ---------- Atualização (GitHub) ----------
+// O painel entra no roteador do celular e baixa o último release publicado pelo GitHub Actions.
+#define OTA_URL_BASE    "https://github.com/GuileGuto/Painel_Kadett/releases/latest/download/"
+#define OTA_REPO_NAME   "GuileGuto/Painel_Kadett"
+#define OTA_CONNECT_MS  20000      // tempo para achar o roteador do celular
 
 // ---------- Brilho ----------
 static const uint8_t BRIGHTNESS_LEVELS[] = {255, 140, 50};

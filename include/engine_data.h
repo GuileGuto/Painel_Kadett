@@ -13,7 +13,7 @@ struct EngineData {
   uint32_t lastUpdateMs = 0;     // millis() do último dado válido
 };
 
-enum class Screen : uint8_t { Rpm, Info, Wifi };
+enum class Screen : uint8_t { Rpm, Info, Wifi, Ota };
 enum class InfoItem : uint8_t { Lambda, Temp, Oil, Fuel, Count };
 
 enum class AlertId : uint8_t { None, Oil, Temp, Lambda, NoData, Fuel };

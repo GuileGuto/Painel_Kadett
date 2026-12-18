@@ -7,6 +7,7 @@
 #include "button.h"
 #include "alerts.h"
 #include "wifi_portal.h"
+#include "ota.h"
 #include "ui.h"
 #if DATA_SOURCE_SIM
 #include "sim.h"
@@ -38,6 +39,8 @@ void setup() {
 
   Serial.begin(115200);
   settings_load();                 // antes da UI: escala e corte vêm dos ajustes
+  ota_load_sta();                  // rede do celular para atualização
+  Serial.printf("[painel] firmware %s\n", FW_VERSION);
   button_init();
   display_init();
   ui_init();
@@ -53,7 +56,23 @@ void loop() {
   // can_poll(data);   // etapa 2: FTCAN 2.0
 #endif
 
+  ota_set_rpm(data.rpm, (int32_t)(now - data.lastUpdateMs) > (int32_t)DATA_TIMEOUT_MS);
   wifi_poll(data, now);
+  ota_poll(now);
+
+  // ---- atualização em andamento: só a tela dela; toque curto fecha aviso/erro ----
+  if (ota_busy()) {
+    if (button_poll() == BtnEvent::Short) ota_dismiss();
+    if (ota_busy()) {
+      if (screen != Screen::Ota) { screen = Screen::Ota; ui_show(screen); }
+      OtaInfo o; ota_info(o);
+      ui_update_ota(o, now);
+      lv_timer_handler();
+      delay(2);
+      return;
+    }
+    userScreen = wifi_active() ? Screen::Wifi : Screen::Rpm;   // terminou: volta para onde faz sentido
+  }
   if (userScreen == Screen::Wifi && !wifi_active()) userScreen = Screen::Rpm;   // desligou por tempo
 
   alerts_update(data, now, alert);
