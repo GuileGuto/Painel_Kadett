@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-#define FW_VERSION "1.3.1"
+#define FW_VERSION "1.3.2"
 
 // Valores com (*) são os padrões de fábrica: o valor em uso fica salvo no ESP e é
 // ajustado pela página web (Wi-Fi). "Restaurar padrão" na página volta a estes.

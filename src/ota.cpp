@@ -148,14 +148,14 @@ void ota_dismiss() {
 }
 
 void ota_poll(uint32_t now) {
-  const uint32_t dt = now - tState;
+  const int32_t dt = (int32_t)(now - tState);      // com sinal: tState pode ser um pouco depois de now
   switch (st) {
     case OtaState::Connecting:
       if (WiFi.status() == WL_CONNECTED) {
         Serial.printf("[ota] conectado, ip %s\n", WiFi.localIP().toString().c_str());
         go(OtaState::Checking, now);
       } else if (WiFi.status() == WL_CONNECT_FAILED) fail("SENHA DO ROTEADOR?", now);
-      else if (dt > OTA_CONNECT_MS) fail("ROTEADOR NAO ENCONTRADO", now);
+      else if (dt > (int32_t)OTA_CONNECT_MS) fail("ROTEADOR NAO ENCONTRADO", now);
       break;
 
     case OtaState::Checking: {
@@ -198,7 +198,7 @@ void ota_poll(uint32_t now) {
         if (!Update.end(true)) { fail(Update.getError() == UPDATE_ERROR_MD5 ? "MD5 NAO CONFERE" : "ARQUIVO INVALIDO", now); break; }
         Serial.println("[ota] gravado, reiniciando");
         go(OtaState::Done, now);
-      } else if (now - tLastData > 15000) fail("DOWNLOAD PAROU", now);
+      } else if ((int32_t)(millis() - tLastData) > 15000) fail("DOWNLOAD PAROU", now);   // millis(): tLastData é atualizado dentro desta volta
       break;
     }
 
